@@ -54,6 +54,16 @@ from .errors import (
 )
 
 from .config import X402_EXTENSION_URI, x402ExtensionConfig, x402ServerConfig
+from .solana import (
+    SOLANA_MAINNET,
+    SOLANA_DEVNET,
+    USDC_MAINNET,
+    USDC_DEVNET,
+    SolanaExactPayload,
+    SolanaPaymentPayload,
+    SolanaPaymentRequirements,
+    SolanaPaymentRequiredResponse,
+)
 from ..extension import (
     get_extension_declaration,
     check_extension_activation,
@@ -97,6 +107,14 @@ __all__ = [
     "X402_EXTENSION_URI",
     "x402ExtensionConfig",
     "x402ServerConfig",
+    "SOLANA_MAINNET",
+    "SOLANA_DEVNET",
+    "USDC_MAINNET",
+    "USDC_DEVNET",
+    "SolanaExactPayload",
+    "SolanaPaymentPayload",
+    "SolanaPaymentRequirements",
+    "SolanaPaymentRequiredResponse",
     "get_extension_declaration",
     "check_extension_activation",
     "add_extension_activation_header",

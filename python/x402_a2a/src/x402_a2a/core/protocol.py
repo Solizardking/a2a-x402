@@ -13,7 +13,8 @@
 # limitations under the License.
 """Core protocol operations for x402 payment verification and settlement."""
 
-from typing import Optional
+import os
+from typing import Any, Optional, Union
 
 from ..types import (
     PaymentPayload,
@@ -22,12 +23,23 @@ from ..types import (
     VerifyResponse,
     FacilitatorClient,
 )
+from .x402_wtf import X402WtfFacilitatorClient
+
+
+def default_facilitator_client() -> Union[FacilitatorClient, X402WtfFacilitatorClient]:
+    """Return the x402.wtf client when configured, otherwise the EVM default."""
+    facilitator_url = os.getenv("X402_FACILITATOR_URL")
+    if facilitator_url:
+        return X402WtfFacilitatorClient(url=facilitator_url)
+    return FacilitatorClient()
 
 
 async def verify_payment(
-    payment_payload: PaymentPayload,
-    payment_requirements: PaymentRequirements,
-    facilitator_client: Optional[FacilitatorClient] = None,
+    payment_payload: Union[PaymentPayload, Any],
+    payment_requirements: Union[PaymentRequirements, Any],
+    facilitator_client: Optional[
+        Union[FacilitatorClient, X402WtfFacilitatorClient]
+    ] = None,
 ) -> VerifyResponse:
     """Verify payment signature and requirements using facilitator.
 
@@ -40,15 +52,17 @@ async def verify_payment(
         VerifyResponse with is_valid status and invalid_reason if applicable
     """
     if facilitator_client is None:
-        facilitator_client = FacilitatorClient()
+        facilitator_client = default_facilitator_client()
 
     return await facilitator_client.verify(payment_payload, payment_requirements)
 
 
 async def settle_payment(
-    payment_payload: PaymentPayload,
-    payment_requirements: PaymentRequirements,
-    facilitator_client: Optional[FacilitatorClient] = None,
+    payment_payload: Union[PaymentPayload, Any],
+    payment_requirements: Union[PaymentRequirements, Any],
+    facilitator_client: Optional[
+        Union[FacilitatorClient, X402WtfFacilitatorClient]
+    ] = None,
 ) -> SettleResponse:
     """Settle payment on blockchain using facilitator.
 
@@ -61,18 +75,26 @@ async def settle_payment(
         SettleResponse with settlement result and transaction hash
     """
     if facilitator_client is None:
-        facilitator_client = FacilitatorClient()
+        facilitator_client = default_facilitator_client()
 
     # Call facilitator to settle payment
     settle_response = await facilitator_client.settle(
         payment_payload, payment_requirements
     )
 
+    requirement_network = (
+        payment_requirements.network
+        if hasattr(payment_requirements, "network")
+        else payment_requirements.get("network")
+        if isinstance(payment_requirements, dict)
+        else None
+    )
+
     # Convert to A2A-specific response format
     return SettleResponse(
         success=settle_response.success,
         transaction=settle_response.transaction,
-        network=settle_response.network or payment_requirements.network,
+        network=settle_response.network or requirement_network,
         payer=settle_response.payer,
         error_reason=settle_response.error_reason,
     )

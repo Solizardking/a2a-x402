@@ -13,9 +13,16 @@
 # limitations under the License.
 """Core package exports for x402_a2a."""
 
-from .merchant import create_payment_requirements
+from .merchant import create_payment_requirements, create_solana_payment_requirements
 from .wallet import process_payment_required, process_payment
-from .protocol import verify_payment, settle_payment
+from .solana_wallet import (
+    process_solana_payment,
+    process_solana_payment_required,
+    validate_solana_exact_payload,
+    PaymentReplayGuard,
+)
+from .protocol import verify_payment, settle_payment, default_facilitator_client
+from .x402_wtf import X402WtfFacilitatorClient, attach_prepaid_voucher_metadata
 from .utils import x402Utils, create_payment_submission_message, extract_task_id
 from .helpers import (
     require_payment,
@@ -30,11 +37,19 @@ from .agent import create_x402_agent_card
 __all__ = [
     # Core merchant/wallet functions
     "create_payment_requirements",
+    "create_solana_payment_requirements",
     "process_payment_required",
     "process_payment",
+    "process_solana_payment",
+    "process_solana_payment_required",
+    "validate_solana_exact_payload",
+    "PaymentReplayGuard",
     # Protocol functions
     "verify_payment",
     "settle_payment",
+    "default_facilitator_client",
+    "X402WtfFacilitatorClient",
+    "attach_prepaid_voucher_metadata",
     # Utilities
     "x402Utils",
     "create_payment_submission_message",
