@@ -35,3 +35,7 @@ class x402Metadata:
     PAYLOAD_KEY = "x402.payment.payload"  # Contains PaymentPayload
     RECEIPTS_KEY = "x402.payment.receipts"  # Contains array of SettleResponse objects
     ERROR_KEY = "x402.payment.error"  # Error code (when failed)
+    PREPAID_POLICY_KEY = (
+        "x402.payment.prepaid_policy"  # Optional prepaid-voucher policy
+    )
+    PREPAID_VOUCHER_KEY = "x402.payment.prepaid_voucher"  # Optional prepaid voucher

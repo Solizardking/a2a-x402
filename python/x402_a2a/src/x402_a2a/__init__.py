@@ -57,10 +57,14 @@ from .types import (
 from .core import (
     # Traditional core functions
     create_payment_requirements,
+    create_solana_payment_requirements,
     process_payment_required,
     process_payment,
+    process_solana_payment,
+    process_solana_payment_required,
     verify_payment,
     settle_payment,
+    X402WtfFacilitatorClient,
     # State Management
     x402Utils,
     create_payment_submission_message,
@@ -82,10 +86,14 @@ from .executors import x402BaseExecutor, x402ServerExecutor
 __all__ = [
     "X402_EXTENSION_URI",
     "create_payment_requirements",
+    "create_solana_payment_requirements",
     "settle_payment",
     "process_payment_required",
     "process_payment",
+    "process_solana_payment",
+    "process_solana_payment_required",
     "verify_payment",
+    "X402WtfFacilitatorClient",
     "x402Utils",
     "PaymentStatus",
     "x402MessageType",

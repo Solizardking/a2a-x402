@@ -48,8 +48,10 @@ x402_a2a/
 │   └── state.py         # Payment state definitions
 ├── core/               # Protocol Implementation (Required)
 │   ├── merchant.py      # Payment requirements creation
-│   ├── wallet.py        # Payment signing and processing
+│   ├── wallet.py        # EVM payment signing and processing
+│   ├── solana_wallet.py # Solana exact payment signing and processing
 │   ├── protocol.py      # Core protocol operations
+│   ├── x402_wtf.py      # x402.wtf facilitator client
 │   └── utils.py         # State management utilities
 ├── executors/          # Optional Middleware
 │   ├── base.py         # Base executor types
@@ -421,6 +423,14 @@ def verify_payment(
     facilitator_client: Optional[FacilitatorClient] = None
 ) -> VerifyResponse:
     """Verify payment - calls facilitator_client.verify()."""
+
+# Solana exact signing (x402_a2a.core.solana_wallet)
+def process_solana_payment(
+    requirements: SolanaPaymentRequirements,
+    payer: Keypair,
+    x402_version: int = 1,
+) -> SolanaPaymentPayload:
+    """Create a partially signed Solana exact payload for USDC settlement."""
 
 # Payment Settlement (x402_a2a.core.protocol)  
 def settle_payment(
@@ -1153,10 +1163,14 @@ from x402_a2a import (
     
     # Core Functions
     create_payment_requirements,
+    create_solana_payment_requirements,
     settle_payment, 
     process_payment_required,    # Recommended: Full payment required response processing
     process_payment,             # Individual requirement signing (internal use)
+    process_solana_payment,      # Solana exact signing
     verify_payment,
+    X402WtfFacilitatorClient,    # https://x402.wtf facilitator
+
     
     # State Management
     x402Utils,

@@ -15,7 +15,7 @@
 
 import logging
 from abc import ABCMeta, abstractmethod
-from typing import Optional, Dict, List
+from typing import Optional, Dict, List, Union, cast
 
 from a2a.server.tasks import TaskUpdater
 
@@ -37,6 +37,10 @@ from ..types import (
     x402PaymentRequiredResponse,
     VerifyResponse,
 )
+from ..types.solana import SolanaPaymentPayload, SolanaPaymentRequirements
+
+PaymentPayloadLike = Union[PaymentPayload, SolanaPaymentPayload]
+PaymentRequirementsLike = Union[PaymentRequirements, SolanaPaymentRequirements]
 
 
 logger = logging.getLogger(__name__)
@@ -72,18 +76,18 @@ class x402ServerExecutor(x402BaseExecutor, metaclass=ABCMeta):
             config: x402 extension configuration
         """
         super().__init__(delegate, config)
-        self._payment_requirements_store: Dict[str, List[PaymentRequirements]] = {}
+        self._payment_requirements_store: Dict[str, List[PaymentRequirementsLike]] = {}
 
     @abstractmethod
     async def verify_payment(
-        self, payload: PaymentPayload, requirements: PaymentRequirements
+        self, payload: PaymentPayloadLike, requirements: PaymentRequirementsLike
     ) -> VerifyResponse:
         """Verifies the payment with a facilitator."""
         raise NotImplementedError
 
     @abstractmethod
     async def settle_payment(
-        self, payload: PaymentPayload, requirements: PaymentRequirements
+        self, payload: PaymentPayloadLike, requirements: PaymentRequirementsLike
     ) -> SettleResponse:
         """Settles the payment with a facilitator."""
         raise NotImplementedError
@@ -276,9 +280,9 @@ class x402ServerExecutor(x402BaseExecutor, metaclass=ABCMeta):
 
     def _find_matching_payment_requirement(
         self,
-        accepts_array: List[PaymentRequirements],
-        payment_payload: PaymentPayload,
-    ) -> Optional[PaymentRequirements]:
+        accepts_array: List[PaymentRequirementsLike],
+        payment_payload: PaymentPayloadLike,
+    ) -> Optional[PaymentRequirementsLike]:
         """
         Finds a matching payment requirement from the stored list.
         Developers can override this method to implement custom matching logic.
@@ -299,7 +303,7 @@ class x402ServerExecutor(x402BaseExecutor, metaclass=ABCMeta):
 
     def _extract_payment_requirements_from_context(
         self, task: Task, context: RequestContext
-    ) -> Optional[PaymentRequirements]:
+    ) -> Optional[PaymentRequirementsLike]:
         """
         Extracts the matching payment requirements based on the payment payload.
         """
@@ -358,7 +362,9 @@ class x402ServerExecutor(x402BaseExecutor, metaclass=ABCMeta):
         error_message = str(exception)
 
         # Store payment requirements for later correlation
-        self._payment_requirements_store[task.id] = accepts_array
+        self._payment_requirements_store[task.id] = cast(
+            List[PaymentRequirementsLike], accepts_array
+        )
 
         payment_required = x402PaymentRequiredResponse(
             x402_version=1, accepts=accepts_array, error=error_message

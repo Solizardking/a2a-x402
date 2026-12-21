@@ -15,7 +15,7 @@
 
 import logging
 import uuid
-from typing import Optional
+from typing import Optional, Union
 from a2a.types import TextPart, Part, Role
 from ..types import (
     Task,
@@ -28,18 +28,39 @@ from ..types import (
     TaskState,
     TaskStatus,
 )
+from ..types.solana import (
+    SolanaPaymentPayload,
+    SolanaPaymentRequiredResponse,
+    is_solana_network,
+)
 
 
-def _parse_payment_payload(payload_data: dict) -> PaymentPayload:
-    """Parse the payment payload using the top-level Pydantic model."""
-    # The PaymentPayload model from x402.types is designed to handle the
-    # entire structure, including the nested payload based on the scheme.
+def _parse_payment_payload(
+    payload_data: dict,
+) -> Union[PaymentPayload, SolanaPaymentPayload]:
+    """Parse an EVM or Solana payment payload from A2A metadata."""
+    inner = payload_data.get("payload") if isinstance(payload_data, dict) else None
+    network = payload_data.get("network") if isinstance(payload_data, dict) else None
+    if (isinstance(inner, dict) and "transaction" in inner) or (
+        isinstance(network, str) and is_solana_network(network)
+    ):
+        return SolanaPaymentPayload.model_validate(payload_data)
     return PaymentPayload.model_validate(payload_data)
+
+
+def _parse_payment_required(
+    req_data: dict,
+) -> Union[x402PaymentRequiredResponse, SolanaPaymentRequiredResponse]:
+    """Parse EVM requirements first, then Solana CAIP-2 requirements."""
+    try:
+        return x402PaymentRequiredResponse.model_validate(req_data)
+    except Exception:
+        return SolanaPaymentRequiredResponse.model_validate(req_data)
 
 
 def create_payment_submission_message(
     task_id: str,
-    payment_payload: PaymentPayload,
+    payment_payload: Union[PaymentPayload, SolanaPaymentPayload],
     text: str = "Payment authorization provided",
     message_id: Optional[str] = None,
 ) -> Message:
@@ -110,7 +131,7 @@ class x402Utils:
 
     def get_payment_requirements_from_message(
         self, message: Message
-    ) -> Optional[x402PaymentRequiredResponse]:
+    ) -> Optional[Union[x402PaymentRequiredResponse, SolanaPaymentRequiredResponse]]:
         """Extract payment requirements from message metadata."""
         if not message or not hasattr(message, "metadata") or not message.metadata:
             return None
@@ -118,14 +139,14 @@ class x402Utils:
         req_data = message.metadata.get(self.REQUIRED_KEY)
         if req_data:
             try:
-                return x402PaymentRequiredResponse.model_validate(req_data)
+                return _parse_payment_required(req_data)
             except Exception:
                 return None
         return None
 
     def get_payment_requirements_from_task(
         self, task: Task
-    ) -> Optional[x402PaymentRequiredResponse]:
+    ) -> Optional[Union[x402PaymentRequiredResponse, SolanaPaymentRequiredResponse]]:
         """Extract payment requirements from task's status message metadata."""
         if not task or not hasattr(task, "status") or not task.status:
             return None
@@ -136,13 +157,13 @@ class x402Utils:
 
     def get_payment_requirements(
         self, task: Task
-    ) -> Optional[x402PaymentRequiredResponse]:
+    ) -> Optional[Union[x402PaymentRequiredResponse, SolanaPaymentRequiredResponse]]:
         """Extract payment requirements from task metadata (updated to use task status message)."""
         return self.get_payment_requirements_from_task(task)
 
     def get_payment_payload_from_message(
         self, message: Message
-    ) -> Optional[PaymentPayload]:
+    ) -> Optional[Union[PaymentPayload, SolanaPaymentPayload]]:
         """Extract payment payload from message metadata."""
         if not message or not hasattr(message, "metadata") or not message.metadata:
             return None
@@ -156,7 +177,9 @@ class x402Utils:
                 return None
         return None
 
-    def get_payment_payload_from_task(self, task: Task) -> Optional[PaymentPayload]:
+    def get_payment_payload_from_task(
+        self, task: Task
+    ) -> Optional[Union[PaymentPayload, SolanaPaymentPayload]]:
         """Extract payment payload from task's status message metadata."""
         if not task or not hasattr(task, "status") or not task.status:
             return None
@@ -165,12 +188,18 @@ class x402Utils:
 
         return self.get_payment_payload_from_message(task.status.message)
 
-    def get_payment_payload(self, task: Task) -> Optional[PaymentPayload]:
+    def get_payment_payload(
+        self, task: Task
+    ) -> Optional[Union[PaymentPayload, SolanaPaymentPayload]]:
         """Extract payment payload from task metadata (updated to use task status message)."""
         return self.get_payment_payload_from_task(task)
 
     def create_payment_required_task(
-        self, task: Task, payment_required: x402PaymentRequiredResponse
+        self,
+        task: Task,
+        payment_required: Union[
+            x402PaymentRequiredResponse, SolanaPaymentRequiredResponse
+        ],
     ) -> Task:
         """Set task to payment required state with proper metadata."""
         # Set task status to input-required as per A2A spec
